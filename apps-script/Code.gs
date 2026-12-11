@@ -1,7 +1,7 @@
-const SPREADSHEET_ID = '';
+const SPREADSHEET_ID = '17mtt8yIn2y2PW5qFG32egoamQDlwlOkunXEO9lq2rlE';
 const SHEET_NAME = 'Korpus_Puasa_Bedug';
-const QUESTION_KEYS = ["q1_aturan_puasa_bedug","q2_tanda_berbuka","q3_momen_berat_strategi","q4_buku_kegiatan_ramadan","q5_gaya_orang_tua","q6_kesepakatan_hadiah","q7_reaksi_batal","q8_suasana_teman_sebaya","q9_batal_diam_diam","q10_bandingkan_buku_ramadan","q11_aktivitas_siang_teman","q12_proses_bertahap","q13_pemicu_naik_kelas"];
-const HEADERS = ['Timestamp','Informant_ID','Consent_Agreed','Nama_Admin_Only','Usia_Saat_Ini','Jenis_Kelamin','Daerah_Masa_Kecil','Usia_Puasa_Bedug','Usia_Puasa_Penuh','Jenis_Sekolah','Q1_Aturan_Puasa_Bedug','Q2_Tanda_Berbuka','Q3_Momen_Berat_Strategi','Q4_Buku_Kegiatan_Ramadan','Q5_Gaya_Orang_Tua','Q6_Kesepakatan_Hadiah','Q7_Reaksi_Batal','Q8_Suasana_Teman_Sebaya','Q9_Batal_Diam_Diam','Q10_Bandingkan_Buku_Ramadan','Q11_Aktivitas_Siang_Teman','Q12_Proses_Bertahap','Q13_Pemicu_Naik_Kelas','Thematic_Tags'];
+const QUESTION_KEYS = ["q1_aturan_puasa_bedug","q2_tanda_berbuka","q3_momen_berat_strategi","q4_buku_kegiatan_ramadan","q5_gaya_orang_tua","q6_kesepakatan_hadiah","q7_reaksi_batal","q8_suasana_teman_sebaya","q9_batal_diam_diam","q10_bandingkan_buku_ramadan","q11_aktivitas_siang_teman","q12_proses_bertahap","q13_pemicu_naik_kelas", "Q14_Puasa_Saat_Ini", "Q15_Sikap_Makna_Rusia"];
+const HEADERS = ['Timestamp','Informant_ID','Consent_Agreed','Nama_Admin_Only','Usia_Saat_Ini','Jenis_Kelamin','Daerah_Masa_Kecil','Usia_Puasa_Bedug','Usia_Puasa_Penuh','Jenis_Sekolah','Q1_Aturan_Puasa_Bedug','Q2_Tanda_Berbuka','Q3_Momen_Berat_Strategi','Q4_Buku_Kegiatan_Ramadan','Q5_Gaya_Orang_Tua','Q6_Kesepakatan_Hadiah','Q7_Reaksi_Batal','Q8_Suasana_Teman_Sebaya','Q9_Batal_Diam_Diam','Q10_Bandingkan_Buku_Ramadan','Q11_Aktivitas_Siang_Teman','Q12_Proses_Bertahap','Q13_Pemicu_Naik_Kelas','Q14_Puasa_Saat_Ini','Q15_Sikap_Makna_Rusia','Thematic_Tags'];
 const THEMES = {
   'jadwal-bertahap':['bertahap','setengah hari','zuhur','dzuhur','asar'],
   'tanda-bedug-azan':['bedug','azan','adzan','jam dinding','aba-aba'],
@@ -14,7 +14,7 @@ const THEMES = {
 };
 function doPost(e) {
   let data;
-  try { if (e.postData.contents.length > 60000) throw Error('Panjang'); data = JSON.parse(e.postData.contents); }
+  try { if (e.postData.contents.length > 160000) throw Error('Panjang'); data = JSON.parse(e.postData.contents); }
   catch { return json_({status:'error',pesan:'Jawaban tidak terbaca atau terlalu panjang.'}); }
   if (!data || typeof data !== 'object') return json_({status:'error',pesan:'Jawaban tidak terbaca.'});
   const age = Number(data.usia_saat_ini);
@@ -36,9 +36,7 @@ function doPost(e) {
     const book = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sheet = book.getSheetByName(SHEET_NAME) || book.insertSheet(SHEET_NAME);
     const lastRow = sheet.getLastRow();
-    const header = sheet.getRange(1,1,1,HEADERS.length);
-    if (!lastRow) { header.setValues([HEADERS]); sheet.setFrozenRows(1); }
-    else if (header.getValues()[0].some((x,i) => x !== HEADERS[i])) throw Error('Header korpus berbeda dari format yang diperlukan.');
+    prepareHeaders_(sheet, lastRow);
     let lastNumber = 0;
     if (lastRow > 1) {
       const codes = sheet.getRange(2,2,lastRow-1,1);
@@ -59,6 +57,28 @@ function doPost(e) {
     return json_({status:'ok',kode});
   } catch (error) { console.error(error.message); return json_({status:'error',pesan:'Jawaban belum bisa disimpan.'}); }
   finally { if (lock.hasLock()) lock.releaseLock(); }
+}
+function prepareHeaders_(sheet, lastRow) {
+  const firstNewColumn = HEADERS.indexOf('Q14_Puasa_Saat_Ini') + 1;
+  if (lastRow) {
+    const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    if (HEADERS.every((name, i) => header[i] === name)) return;
+    const prefixMatches = HEADERS.slice(0, firstNewColumn - 1).every((name, i) => header[i] === name);
+    if (!prefixMatches) throw Error('Header korpus tidak dikenal.');
+    if (header[firstNewColumn - 1] === 'Thematic_Tags') {
+      sheet.insertColumnsBefore(firstNewColumn, 2);
+    } else if (header[firstNewColumn - 1] !== '' || header[firstNewColumn] !== '' ||
+               header[firstNewColumn + 1] !== 'Thematic_Tags') {
+      throw Error('Header korpus tidak dikenal.');
+    }
+    // Kolom disisipkan beserta pergeseran tag lama. Penulisan header dapat diulang.
+    sheet.getRange(1, firstNewColumn, 1, 2).setValues([HEADERS.slice(firstNewColumn - 1, firstNewColumn + 1)]);
+    return;
+  }
+  const width = sheet.getMaxColumns();
+  if (width < HEADERS.length) sheet.insertColumnsAfter(width, HEADERS.length - width);
+  sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  sheet.setFrozenRows(1);
 }
 function text_(value,limit=4000) { return typeof value === 'string' ? value.trim().slice(0,limit) : ''; }
 function sheetText_(value) { return /^[=+@-]/.test(value) ? "'"+value : value; }

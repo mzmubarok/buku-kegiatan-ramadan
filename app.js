@@ -6,6 +6,9 @@ const demoKey = 'puasa-bedug:final:demo';
 const form = document.querySelector('#ramadan-form');
 const pages = [...form.querySelectorAll('.form-page')];
 const fields = [...form.querySelectorAll('[name]')];
+form.querySelectorAll('.question').forEach((label, index) => {
+  label.prepend(`Q${index + 1}. `);
+});
 const next = document.querySelector('#next');
 const back = document.querySelector('#back');
 const errorBox = document.querySelector('#form-error');

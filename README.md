@@ -1,6 +1,6 @@
 # Puasa Bedug
 
-Buku Kegiatan Ramadan versi web untuk kuesioner pilot pengalaman Puasa Bedug saat masa kanak-kanak. Formulir memuat persetujuan dan lima bagian pertanyaan.
+Buku Kegiatan Ramadan versi web untuk kuesioner pilot pengalaman Puasa Bedug saat masa kanak-kanak. Formulir memuat persetujuan dan enam bagian pertanyaan.
 
 ## Coba di komputer
 
